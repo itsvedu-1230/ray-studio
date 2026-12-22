@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ray Studio – describe an animation, add music</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07050c;--fg:#f4eefa;--mut:#a89bb8;--acc:#ff73a6;--glass:rgba(20,14,30,.6);--edge:rgba(255,255,255,.1);--panel:380px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:14.5px/1.55 Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+main{position:fixed;inset:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.brand{position:absolute;left:30px;top:26px;font:italic 600 26px/1 Fraunces,Georgia,serif;letter-spacing:-.01em;text-shadow:0 2px 20px #000}
+.brand small{display:block;margin-top:8px;font:500 13px/1.3 Manrope,system-ui,sans-serif;color:var(--mut);font-style:normal}
+.prompt{position:absolute;left:0;right:calc(var(--panel) + 32px);bottom:30px;padding:0 28px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.bar{width:min(660px,100%);display:flex;gap:6px;padding:6px;background:var(--glass);border:1px solid var(--edge);border-radius:999px;backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);box-shadow:0 24px 70px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);transition:border-color .2s}
+.bar:focus-within{border-color:var(--acc)}
+.bar input{flex:1;min-width:0;background:transparent;border:0;color:var(--fg);font:500 16px Manrope,system-ui,sans-serif;padding:10px 6px 10px 18px;outline:0}
+.bar input::placeholder{color:#8f829f}
+aside{position:fixed;top:16px;right:16px;bottom:16px;width:var(--panel);padding:22px;overflow:auto;background:var(--glass);border:1px solid var(--edge);border-radius:22px;backdrop-filter:blur(26px) saturate(1.4);-webkit-backdrop-filter:blur(26px) saturate(1.4);box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}
+h2{display:flex;align-items:center;gap:12px;margin:28px 0 8px;font:italic 600 18px/1 Fraunces,Georgia,serif}
+h2.first{margin-top:0}
+h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--edge),transparent)}
+.note{color:var(--mut);margin:0;font-size:13px;min-height:19px;text-align:center;max-width:660px;text-shadow:0 1px 12px #000}
+aside .note{text-align:left;text-shadow:none;margin-top:8px}
+label{display:block;font-size:12.5px;font-weight:500;color:var(--mut);margin:12px 0 3px}
+select,input[type=search]{width:100%;background:rgba(255,255,255,.05);color:var(--fg);border:1px solid var(--edge);border-radius:10px;padding:9px 11px;font:inherit}
+select option{background:#150f1d}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:rgba(255,255,255,.16)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5.5px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 28%,transparent)}
+input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:rgba(255,255,255,.16)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--acc)}
+input[type=color]{width:42px;height:30px;border:1px solid var(--edge);border-radius:8px;background:none;padding:2px}
+input[type=file]{font-size:13px;color:var(--mut);max-width:100%}
+button{font:600 13.5px Manrope,system-ui,sans-serif;color:var(--fg);background:rgba(255,255,255,.04);border:1px solid var(--edge);border-radius:10px;padding:8px 13px;cursor:pointer;transition:border-color .15s,background .15s}
+button:hover{border-color:var(--acc);background:rgba(255,255,255,.08)}
+button.go{background:var(--acc);border:0;color:#16091d;font-weight:700;border-radius:999px;padding:10px 24px;font-size:14.5px}
+button.go:hover{filter:brightness(1.1)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+aside .chips{justify-content:flex-start;margin-top:8px}
+.chips button{font-size:12.5px;font-weight:500;padding:5px 11px;border-radius:999px;color:#cfc3dc;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.np{display:flex;gap:12px;align-items:center;padding:12px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--edge)}
+.np .round{width:42px;height:42px;flex:none;padding:0;border:0;border-radius:50%;background:var(--acc);color:#16091d;display:grid;place-items:center}
+.np .meta{flex:1;min-width:0}
+#npTitle{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ul{list-style:none;margin:6px 0 0;padding:0}
+li button{width:100%;text-align:left;border:0;background:none;border-radius:10px;padding:9px 8px;font-weight:500}
+li button:hover{background:rgba(255,255,255,.06)}
+li button span{color:var(--mut);font-size:12px;margin-left:6px}
+#credit{font-size:12.5px;margin-top:6px}
+#credit a{color:var(--acc)}
+@media(max-width:820px){
+  body{overflow:auto;height:auto}
+  main{position:relative;height:66vh;min-height:430px}
+  .prompt{right:0;padding:0 14px;bottom:16px}
+  .brand{left:18px;top:16px;font-size:22px}
+  aside{position:static;width:auto;margin:12px;border-radius:20px}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <canvas id="cv" aria-label="Animated ray artwork"></canvas>
+  <div class="brand">Ray Studio<small>Describe a look. Add a song. Watch it move.</small></div>
+  <div class="prompt">
+    <div class="note" id="parsed"></div>
+    <div class="chips" id="examples"></div>
+    <div class="bar">
+      <input type="text" id="desc" placeholder="Describe it: universe, calm ocean at night, neon party…" autocomplete="off" aria-label="Describe the animation">
+      <button class="go" id="make">Create</button>
+    </div>
+  </div>
+</main>
+<aside>
+  <h2 class="first">Look</h2>
+  <label for="shape">Shape</label><select id="shape"></select>
+  <label for="n">Rays</label><input type="range" id="n" min="60" max="480" step="10">
+  <label for="layers">Layers</label><input type="range" id="layers" min="1" max="3" step="1">
+  <label for="inner">Inner size</label><input type="range" id="inner" min="0.05" max="0.6" step="0.01">
+  <label for="glow">Glow</label><input type="range" id="glow" min="0" max="1" step="0.05">
+  <label for="pulse">Pulse to the music</label><input type="range" id="pulse" min="0" max="1.5" step="0.05">
+  <label for="spin">Spin</label><input type="range" id="spin" min="0" max="1.5" step="0.05">
+  <label for="fx">Particles</label><select id="fx"></select>
+  <div class="row" style="margin-top:14px">
+    <input type="color" id="outer" aria-label="Outer colour"><input type="color" id="innerC" aria-label="Inner colour">
+    <label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="rainbow"> Rainbow</label>
+    <button id="replay" style="margin-left:auto">Replay</button>
+  </div>
+
+  <h2>Music</h2>
+  <div class="np">
+    <button class="round" id="pp" aria-label="Play or pause"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path id="ico" d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+    <div class="meta"><div id="npTitle">Pick a song below</div><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek"></div>
+  </div>
+  <div id="credit"></div>
+  <label for="jq">Find a song</label>
+  <input type="search" id="jq" list="ideas" placeholder="a mood, a genre or an artist" autocomplete="off">
+  <datalist id="ideas"></datalist>
+  <div class="chips" id="moods"></div>
+  <div class="note" id="recLabel"></div>
+  <ul id="jres"></ul>
+  <label for="file">Or use your own MP3</label>
+  <input type="file" id="file" accept="audio/*">
+  <div class="note" id="note" role="status"></div>
+</aside>
+
+<script>
+const $ = s => document.querySelector(s);
+
+/* ---------- settings ---------- */
+const S = {shape:'heart', n:240, layers:3, inner:.175, glow:.6, pulse:.6, spin:0, fx:'dust', outer:'#ff73a6', innerC:'#3f0620', rainbow:false};
+const FX = ['none','dust','stars','embers','snow','bubbles','drift'];
+const DEFAULTS = {...S};
+
+// Optional: your own serverless URL that turns a prompt into these settings with an LLM.
+const AI_ENDPOINT = "";
+// Optional: a free Jamendo client ID adds Jamendo songs next to the built-in Audius ones.
+// Visitors are never asked for it. Leave empty to use Audius only.
+const JAMENDO_CLIENT_ID = "";
+
+/* ---------- shapes ---------- */
+const polar = r => a => { const k = r(a); return [k*Math.cos(a), k*Math.sin(a)]; };
+const FN = {
+  heart: a => [16*Math.sin(a)**3, 13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a)],
+  circle: polar(() => 1),
+  flower: polar(a => .55+.45*Math.cos(6*a)),
+  star: polar(a => .45+.55*(.5+.5*Math.cos(5*a))**2),
+  galaxy: a => { const r = .12+.88*a/(2*Math.PI); return [r*Math.cos(a*3), r*Math.sin(a*3)]; },
+  wave: a => { const x = a/Math.PI-1; return [x, .35*Math.sin(x*Math.PI*3)]; },
+  butterfly: a => { const t = a*6, r = Math.exp(Math.sin(t))-2*Math.cos(4*t)+Math.sin((2*t-Math.PI)/24)**5; return [r*Math.sin(t), r*Math.cos(t)]; },
+  infinity: a => { const d = 1+Math.sin(a)**2; return [Math.cos(a)/d, Math.sin(a)*Math.cos(a)/d]; }
+};
+const SHAPE_KEYS = Object.keys(FN);
+$('#shape').replaceChildren(...SHAPE_KEYS.map(k => new Option(k[0].toUpperCase()+k.slice(1), k)));
+$('#fx').replaceChildren(...FX.map(k => new Option(k[0].toUpperCase()+k.slice(1), k)));
+
+function shapePts(name, n){
+  const raw = [];
+  for(let i=0;i<n;i++) raw.push(FN[name](2*Math.PI*i/n));
+  const xs = raw.map(p=>p[0]), ys = raw.map(p=>p[1]);
+  const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+  const cx=(x0+x1)/2, cy=(y0+y1)/2, k=Math.max(x1-x0, y1-y0)/2;
+  return raw.map(([x,y]) => [(x-cx)/k, -(y-cy)/k]);
+}
+let pts = shapePts(S.shape, S.n);
+const rebuild = () => { pts = shapePts(S.shape, S.n); };
+
+/*LEX-START*/
+/* ---------- what the describe box knows ---------- */
+const COLORS = {
+  pink:'#ff73a6', rose:'#ff73a6', magenta:'#ff3df0', red:'#ff4d4d', crimson:'#ff3355', scarlet:'#ff3b30',
+  orange:'#ff9a4d', peach:'#ffb08a', gold:'#ffd24d', yellow:'#ffe14d', lime:'#b6ff4d', green:'#5dff9a', mint:'#8dffd0',
+  teal:'#4dd9c8', cyan:'#4dfff0', turquoise:'#40e0d0', blue:'#4da6ff', navy:'#3d5bff', purple:'#b57bff',
+  violet:'#b57bff', lavender:'#cdb6ff', white:'#ffffff', silver:'#d6dbe6'
+};
+const SHAPES = {
+  heart:'heart hearts', circle:'circle circles ring round orb ball', flower:'flower flowers petal petals lotus bloom daisy',
+  star:'star stars starry sparkle twinkle', galaxy:'galaxy spiral swirl', wave:'wave waves', butterfly:'butterfly butterflies wings',
+  infinity:'infinity'
+};
+// A concept word picks a whole look (mood words only change colours and motion, not the shape): shape, colours, motion, and the kind of music to suggest.
+const THEMES = {
+  space:{w:'universe cosmos cosmic space nebula planet planets orbit milkyway astronaut interstellar galaxy',
+    set:{shape:'galaxy',outer:'#9b8cff',innerC:'#12083f',spin:.25,pulse:.7,n:360,inner:.1}, music:'space ambient'},
+  love:{w:'love romance romantic valentine kiss crush affection adore sweet',
+    set:{shape:'heart',outer:'#ff73a6',innerC:'#3f0620',pulse:1.1,spin:0}, music:'romantic piano'},
+  ocean:{w:'ocean sea water beach tide river rain sailing surf',
+    set:{shape:'wave',outer:'#4dd9ff',innerC:'#04203a',pulse:.8,spin:0,n:300}, music:'chill ocean'},
+  fire:{w:'fire flame flames lava hot burn burning volcano blaze inferno',
+    set:{shape:'star',outer:'#ff7a2e',innerC:'#3a0a02',pulse:1.3,spin:.3}, music:'epic rock'},
+  sun:{w:'sun sunny sunrise sunset summer warm golden dawn sunshine',
+    set:{shape:'circle',outer:'#ffb347',innerC:'#5a1030',pulse:.6,spin:.1,n:300}, music:'sunny acoustic'},
+  nature:{w:'nature forest tree trees leaf leaves garden spring plant jungle grass earth',
+    set:{shape:'flower',outer:'#5dff9a',innerC:'#04301a',pulse:.5,spin:.15}, music:'nature acoustic'},
+  night:{w:'night dream dreamy sleep moon moonlight midnight lullaby bedtime',
+    set:{shape:'circle',outer:'#c7d2ff',innerC:'#0b0f3a',pulse:.3,spin:.08,inner:.12}, music:'lofi sleep'},
+  party:{w:'party club rave festival disco energetic energy hype crazy wild dance dancing',
+    set:{shape:'star',rainbow:true,pulse:1.4,spin:.9,n:300}, music:'dance electronic'},
+  sad:{mood:1,w:'sad lonely melancholy heartbreak broken cry crying blues tears',
+    set:{shape:'heart',outer:'#5b86ff',innerC:'#070d2e',pulse:.3,spin:0}, music:'sad piano'},
+  happy:{mood:1,w:'happy joy joyful cheerful smile bright fun playful',
+    set:{shape:'flower',outer:'#ffd24d',innerC:'#5a2a04',pulse:.9,spin:.3}, music:'happy upbeat'},
+  calm:{mood:1,w:'calm peace peaceful relax relaxing zen chill chilled serene meditation',
+    set:{shape:'circle',outer:'#4dd9c8',innerC:'#042a30',pulse:.25,spin:.1}, music:'chill ambient'},
+  ice:{w:'ice icy winter snow cold frozen frost',
+    set:{shape:'star',outer:'#bfefff',innerC:'#0a2a44',pulse:.4,spin:.1}, music:'winter ambient'},
+  magic:{w:'magic magical mystic mystical mystery witch spell enchanted fairy fantasy',
+    set:{shape:'flower',outer:'#d68cff',innerC:'#2a0a44',pulse:.8,spin:.5,n:320}, music:'fantasy cinematic'},
+  neon:{w:'neon cyber cyberpunk future futuristic tech digital robot retro synthwave',
+    set:{shape:'star',outer:'#00f0ff',innerC:'#ff2bb0',pulse:1,spin:.5,n:320}, music:'synthwave'}
+};
+// Scenery for each look: drifting particles and glow strength (layers default to 3).
+const SCENE = {space:{fx:'stars',glow:.9}, love:{fx:'drift',glow:.8}, ocean:{fx:'bubbles'}, fire:{fx:'embers',glow:1},
+  sun:{fx:'drift'}, nature:{fx:'drift'}, night:{fx:'stars',layers:2}, party:{fx:'embers',glow:1}, sad:{fx:'snow',layers:2,glow:.4},
+  happy:{fx:'drift'}, calm:{fx:'dust',layers:2,glow:.5}, ice:{fx:'snow',glow:.8}, magic:{fx:'stars',glow:1}, neon:{fx:'stars',glow:1}};
+for(const k in SCENE) Object.assign(THEMES[k].set, SCENE[k]);
+// Small modifiers. "weak" ones never override something stronger, like "fast".
+const MODS = [
+  ['fast quick rapid speedy', {spin:1.1}],
+  ['slow slowly lazy gentle', {spin:.15, pulse:.4}],
+  ['spin spinning rotate rotating twirl whirl turning', {spin:.4, weak:1}],
+  ['still static motionless', {spin:0}],
+  ['pulse pulses pulsing beat beats throb throbbing bounce bouncing', {pulse:1.2}],
+  ['calm subtle soft quiet', {pulse:.25}],
+  ['dense many detailed thick full lots', {n:400, layers:3}],
+  ['sparse few minimal simple thin', {n:90, layers:1, fx:'none'}],
+  ['hollow open big wide', {inner:.45}],
+  ['solid filled tight small compact', {inner:.07}],
+  ['rainbow colorful colourful multicolor multicolour', {rainbow:true}],
+  ['glowing glow shiny shimmering radiant luminous', {glow:1}],
+  ['dim faint', {glow:.15}],
+  ['bubbles bubble', {fx:'bubbles'}],
+  ['sparks embers ember', {fx:'embers'}]
+];
+const SHAPE_MUSIC = {heart:'romantic piano', galaxy:'space ambient', wave:'chill ocean', butterfly:'dreamy ambient',
+  infinity:'ambient', flower:'acoustic', star:'electronic', circle:'chill'};
+const STOP = new Set('a an the of with and that which like to in on for my me i it is its be make create want need animation animated animate show please some something kind type look looks looking different very really just so little bit more too also but or then than this these those you your give let get color colour colors colours at as into from'.split(' '));
+
+const VOCAB = new Map();
+const add = (words, kind, val) => words.split(' ').forEach(w => { if(!VOCAB.has(w)) VOCAB.set(w, []); VOCAB.get(w).push([kind, val]); });
+for(const k in SHAPES) add(SHAPES[k], 'shape', k);
+for(const k in COLORS) add(k, 'color', COLORS[k]);
+for(const k in THEMES) add(THEMES[k].w, 'theme', k);
+for(const [w, v] of MODS) add(w, 'mod', v);
+const THEME_KEYS = Object.keys(THEMES);
+
+function lev(a, b){
+  let p = Array.from({length:b.length+1}, (_,j) => j);
+  for(let i=1;i<=a.length;i++){
+    const c = [i];
+    for(let j=1;j<=b.length;j++) c[j] = Math.min(p[j]+1, c[j-1]+1, p[j-1]+(a[i-1]===b[j-1] ? 0 : 1));
+    p = c;
+  }
+  return p[b.length];
+}
+// exact word, then a trimmed form (hearts, spinning), then a prefix (univ), then a typo (galxy)
+function find(w){
+  for(const c of [w, w.replace(/ies$/,'y'), w.replace(/(ing|ed|ly|es|s)$/,'')])
+    if(c.length > 2 && VOCAB.has(c)) return VOCAB.get(c);
+  if(w.length < 4) return null;
+  const keys = [...VOCAB.keys()];
+  const pre = keys.filter(k => k.startsWith(w)).sort((a,b) => a.length-b.length)[0];
+  if(pre) return VOCAB.get(pre);
+  const max = w.length >= 7 ? 2 : 1;
+  let best = null, bd = 99;
+  for(const k of keys){
+    if(Math.abs(k.length-w.length) > max) continue;
+    const d = lev(w, k);
+    if(d <= max && d < bd){ best = k; bd = d; }
+  }
+  return best ? VOCAB.get(best) : null;
+}
+const dark = hex => {
+  const n = parseInt(hex.slice(1), 16), c = v => Math.round(v*.14).toString(16).padStart(2,'0');
+  return '#'+c(n>>16)+c((n>>8)&255)+c(n&255);
+};
+const hash = s => { let h = 5381; for(const ch of s) h = (h*33+ch.charCodeAt(0)) >>> 0; return h; };
+
+function localParse(text){
+  const low = text.toLowerCase(), words = low.match(/[a-z]+/g) || [];
+  let shape = null, mods = {}; const colors = [], themes = [], unknown = [];
+  for(const w of words){
+    if(STOP.has(w)) continue;
+    const hits = find(w);
+    if(!hits){ unknown.push(w); continue; }
+    for(const [k, v] of hits){
+      if(k === 'shape'){ if(!shape) shape = v; }
+      else if(k === 'color'){ if(!colors.includes(v)) colors.push(v); }
+      else if(k === 'theme'){ if(!themes.includes(v)) themes.push(v); }
+      else mods = v.weak ? {...v, ...mods} : {...mods, ...v};
+    }
+  }
+  // Nothing recognised at all? Still make something: the same words always give the same look.
+  let guessed = false;
+  if(!shape && !themes.length && !colors.length && !Object.keys(mods).length){ themes.push(THEME_KEYS[hash(low) % THEME_KEYS.length]); guessed = true; }
+  const mood = themes.find(k => THEMES[k].mood), subs = themes.filter(k => !THEMES[k].mood), base = subs[0] || mood;
+  const p = base ? {...THEMES[base].set} : {};
+  if(mood && mood !== base){
+    const m = THEMES[mood].set;
+    for(const k of ['outer','innerC','pulse','spin']) if(k in m) p[k] = m[k];
+    p.rainbow = false;
+  }
+  if(shape) p.shape = shape;
+  if(colors.length){ p.rainbow = false; p.outer = colors[0]; p.innerC = colors[1] || dark(colors[0]); }
+  else if(subs[1] && !mood && !p.rainbow && THEMES[subs[1]].set.outer) p.innerC = THEMES[subs[1]].set.outer;
+  Object.assign(p, mods); delete p.weak;
+  if(!p.shape) p.shape = SHAPE_KEYS[hash(low) % SHAPE_KEYS.length];
+  p.music = base ? THEMES[mood || base].music : SHAPE_MUSIC[p.shape];
+  p.guessed = guessed; p.unknown = unknown;
+  return p;
+}
+/*LEX-END*/
+
+async function parse(text){
+  if(AI_ENDPOINT){
+    try{
+      const r = await fetch(AI_ENDPOINT, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt:text})});
+      if(r.ok) return await r.json();
+    }catch(e){}
+  }
+  return localParse(text);
+}
+const clamp = (v,a,b) => Math.min(b, Math.max(a, +v));
+const isHex = v => /^#[0-9a-f]{6}$/i.test(v);
+function apply(p, text){
+  Object.assign(S, DEFAULTS);                  // each description starts fresh
+  if(p.shape in FN) S.shape = p.shape;
+  if('n' in p) S.n = clamp(p.n,60,480);
+  if('inner' in p) S.inner = clamp(p.inner,.05,.6);
+  if('pulse' in p) S.pulse = clamp(p.pulse,0,1.5);
+  if('spin' in p) S.spin = clamp(p.spin,0,1.5);
+  if(isHex(p.outer)) S.outer = p.outer;
+  if(isHex(p.innerC)) S.innerC = p.innerC;
+  if('rainbow' in p) S.rainbow = !!p.rainbow;
+  if('layers' in p) S.layers = Math.round(clamp(p.layers,1,3));
+  if('glow' in p) S.glow = clamp(p.glow,0,1);
+  if(FX.includes(p.fx)) S.fx = p.fx;
+  rebuild(); sync(); seedParts(); reveal = 0;
+  const bits = [S.shape, S.rainbow ? 'rainbow colours' : 'colours', S.spin ? 'spinning' : 'still', S.layers + (S.layers > 1 ? ' layers' : ' layer')];
+  if(S.fx !== 'none') bits.push(S.fx);
+  let msg = 'Made: ' + bits.join(', ') + '.';
+  if(p.guessed) msg += ' I wasn’t sure what that looks like, so this is my best guess. Tweak it below or add more words.';
+  else if(p.unknown && p.unknown.length) msg += ' I didn’t know: ' + p.unknown.map(w => '“'+w+'”').join(', ') + '.';
+  $('#parsed').textContent = msg;
+  if(typeof p.music === 'string' && p.music){ $('#jq').value = p.music; recommend(p.music, 'Suggested for “' + text + '”'); }
+}
+
+/* ---------- controls ---------- */
+const KEYS = ['shape','n','layers','inner','glow','pulse','spin','fx','outer','innerC'];
+const STR = ['shape','fx','outer','innerC'];
+const accentUI = () => document.documentElement.style.setProperty('--acc', S.rainbow ? '#ff9ad0' : S.outer);
+function sync(){
+  for(const k of KEYS) $('#'+k).value = S[k];
+  $('#rainbow').checked = S.rainbow; accentUI();
+}
+for(const k of KEYS){
+  $('#'+k).addEventListener('input', e => {
+    S[k] = STR.includes(k) ? e.target.value : +e.target.value;
+    if(k === 'shape' || k === 'n') rebuild();
+    if(k === 'fx') seedParts();
+    if(k === 'outer') accentUI();
+  });
+}
+$('#rainbow').addEventListener('input', e => { S.rainbow = e.target.checked; accentUI(); });
+$('#make').onclick = async () => { const t = $('#desc').value.trim(); if(t) apply(await parse(t), t); };
+$('#desc').addEventListener('keydown', e => { if(e.key === 'Enter') $('#make').click(); });
+$('#replay').onclick = () => reveal = 0;
+for(const ex of ['universe','calm ocean at night','sad love','neon party']){
+  const b = document.createElement('button'); b.textContent = ex;
+  b.onclick = () => { $('#desc').value = ex; $('#make').click(); };
+  $('#examples').append(b);
+}
+
+/* ---------- music ---------- */
+let actx, analyser, audio = null, analysable = false;
+const bins = new Uint8Array(64);
+const note = m => $('#note').textContent = m;
+
+const PLAY = 'M8 5v14l11-7z', PAUSE = 'M7 5h4v14H7zM13 5h4v14h-4z';
+function wire(a){
+  a.addEventListener('timeupdate', () => { if(a.duration) $('#seek').value = a.currentTime/a.duration*1000; });
+  a.addEventListener('play', () => { if(actx) actx.resume(); $('#ico').setAttribute('d', PAUSE); });
+  a.addEventListener('pause', () => $('#ico').setAttribute('d', PLAY));
+}
+function setTrack(url, label, href, linkText, onFail){
+  if(audio) audio.pause();
+  const a = audio = new Audio();
+  a.crossOrigin = 'anonymous';          // lets the browser analyse the sound
+  analysable = false; wire(a);
+  a.addEventListener('error', () => {
+    if(audio !== a) return;
+    const fail = () => onFail ? onFail() : note('Couldn’t play this track.');
+    if(a.crossOrigin){                  // host refuses analysis: still play it, with a steady beat instead
+      analysable = false;
+      const b = audio = new Audio(); b.src = url; wire(b);
+      b.addEventListener('error', () => { if(audio === b) fail(); }, {once:true});
+      b.play().catch(()=>{});
+      note('This host blocks beat analysis, so the animation uses a steady beat for this song.');
+    } else fail();
+  }, {once:true});
+  a.src = url;
+  try{
+    actx = actx || new AudioContext();
+    const src = actx.createMediaElementSource(a);
+    analyser = actx.createAnalyser(); analyser.fftSize = 128;
+    src.connect(analyser); analyser.connect(actx.destination);
+    analysable = true;
+  }catch(e){}
+  a.play().catch(e => { if(e && e.name === 'NotAllowedError') note('Press the play button to start.'); });
+  $('#npTitle').textContent = label; $('#seek').value = 0;
+  const c = $('#credit'); c.replaceChildren();
+  if(href){ const l = document.createElement('a'); l.href = href; l.target = '_blank'; l.rel = 'noopener'; l.textContent = linkText; c.append(l); }
+  if(!onFail) note('');
+}
+$('#pp').onclick = () => { if(!audio){ note('Pick a song first.'); return; } audio.paused ? audio.play().catch(()=>{}) : audio.pause(); };
+$('#seek').oninput = e => { if(audio && audio.duration) audio.currentTime = e.target.value/1000*audio.duration; };
+$('#file').addEventListener('change', e => {
+  const f = e.target.files[0]; if(f) setTrack(URL.createObjectURL(f), f.name);
+});
+
+const APP = 'RayStudio';
+async function audiusTracks(q){
+  const base = 'https://api.audius.co/v1';
+  const url = q ? `${base}/tracks/search?query=${encodeURIComponent(q)}&app_name=${APP}` : `${base}/tracks/trending?time=week&app_name=${APP}`;
+  const j = await (await fetch(url)).json();
+  return (j.data || []).filter(t => t.is_streamable !== false && !t.is_stream_gated && !t.stream_conditions).slice(0, 8).map(t => ({
+    title: t.title, artist: t.user && t.user.name, src: 'Audius', linkText: 'Listen on Audius',
+    page: 'https://audius.co' + (t.permalink || ''),
+    resolve: async () => {
+      const r = await fetch(`${base}/tracks/${t.id}/stream?app_name=${APP}&no_redirect=true`);
+      const d = r.ok ? await r.json() : null;
+      if(!d || typeof d.data !== 'string') throw new Error('not streamable');
+      return d.data;
+    }
+  }));
+}
+async function jamendoTracks(q){
+  if(!JAMENDO_CLIENT_ID) return [];
+  const u = new URL('https://api.jamendo.com/v3.0/tracks/');
+  u.search = new URLSearchParams({client_id:JAMENDO_CLIENT_ID, format:'json', limit:8, audioformat:'mp32', ...(q ? {search:q} : {order:'popularity_week'})});
+  const j = await (await fetch(u)).json();
+  return (j.results || []).map(r => ({title:r.name, artist:r.artist_name, src:'Jamendo', linkText:'Creative Commons licence', resolve: async () => r.audio, page:r.license_ccurl}));
+}
+let recToken = 0, LIST = [];
+async function playItem(i, tries = 0){
+  const r = LIST[i]; if(!r) return;
+  const skip = msg => {
+    if(tries < 4 && LIST.length > 1){ note('That one wouldn’t play, trying the next…'); playItem((i+1) % LIST.length, tries+1); }
+    else note(msg);
+  };
+  note('Loading “' + r.title + '”…');
+  try{
+    const url = await r.resolve();
+    setTrack(url, `${r.title} – ${r.artist || 'Unknown artist'} (via ${r.src})`, r.page, r.linkText,
+      () => skip('None of these would play. Try another search, or upload your own MP3.'));
+  }catch(e){
+    skip('Couldn’t reach the music service. If this page is open inside a preview window, open the file in Chrome or Edge instead, or upload an MP3.');
+  }
+}
+async function recommend(q, label){
+  const tok = ++recToken;
+  $('#recLabel').textContent = 'Finding songs…';
+  const [a, b] = await Promise.allSettled([audiusTracks(q), jamendoTracks(q)]);
+  if(tok !== recToken) return;                 // a newer search took over
+  const A = a.status === 'fulfilled' ? a.value : [], B = b.status === 'fulfilled' ? b.value : [], out = [];
+  for(let i=0;i<8;i++){ if(A[i]) out.push(A[i]); if(B[i]) out.push(B[i]); }
+  if(!out.length && q) return recommend('', 'Nothing matched, so here are popular songs');
+  const ul = $('#jres'); ul.replaceChildren();
+  if(!out.length){ $('#recLabel').textContent = 'Couldn’t load songs right now. You can still upload your own MP3.'; return; }
+  $('#recLabel').textContent = label;
+  LIST = out.slice(0, 10);
+  LIST.forEach((r, i) => {
+    const li = document.createElement('li'), btn = document.createElement('button'), tag = document.createElement('span');
+    tag.textContent = r.src;
+    btn.append(document.createTextNode(`${r.title} – ${r.artist || 'Unknown artist'}`), tag);
+    btn.onclick = () => playItem(i);
+    li.append(btn); ul.append(li);
+  });
+}
+let typing;
+$('#jq').addEventListener('input', () => {
+  clearTimeout(typing);
+  typing = setTimeout(() => { const q = $('#jq').value.trim(); recommend(q, q ? `Results for “${q}”` : 'Popular this week'); }, 350);
+});
+const IDEAS = ['lofi beats','space ambient','romantic piano','dance electronic','chill ambient','epic cinematic','synthwave','happy upbeat','sad piano','nature acoustic','sunny acoustic','fantasy cinematic'];
+$('#ideas').replaceChildren(...IDEAS.map(v => new Option(v)));
+for(const m of IDEAS.slice(0, 6)){
+  const b = document.createElement('button'); b.textContent = m;
+  b.onclick = () => { $('#jq').value = m; recommend(m, `Results for “${m}”`); };
+  $('#moods').append(b);
+}
+
+/* ---------- drawing ---------- */
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, offX = 0, CX = 0, CY = 0, last = 0, level = 0, rot = 0, reveal = 0, lastRip = 0, parts = [];
+const ripples = [];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hexRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+
+function fit(){
+  dpr = window.devicePixelRatio || 1;
+  const r = cv.getBoundingClientRect();
+  W = cv.width = Math.round(r.width*dpr); H = cv.height = Math.round(r.height*dpr);
+  offX = innerWidth > 820 ? ($('aside').offsetWidth + 32)*dpr : 0;   // keep the art clear of the side panel
+}
+addEventListener('resize', fit);
+
+function seedParts(){
+  parts = [];
+  if(S.fx === 'none') return;
+  for(let i = 0; i < (S.fx === 'stars' ? 170 : 90); i++) parts.push({x:Math.random(), y:Math.random(), z:.3+Math.random()*.7, p:Math.random()*6.28});
+}
+function drawParts(t, dt, tint){
+  const k = S.fx;
+  for(const q of parts){
+    let a = .2+.5*q.z;
+    if(k === 'stars') a *= .5+.5*Math.sin(t/600*q.z+q.p);
+    else {
+      const v = dt*q.z*.05;
+      if(k === 'embers' || k === 'bubbles'){ q.y -= v*(k === 'embers' ? 1.5 : .8); q.x += Math.sin(t/900+q.p)*dt*.02; }
+      else if(k === 'snow'){ q.y += v; q.x += Math.sin(t/1200+q.p)*dt*.015; }
+      else { q.x += Math.cos(t/2500+q.p)*dt*.012; q.y += Math.sin(t/2100+q.p)*dt*.012; }
+      q.x = (q.x+1) % 1; q.y = (q.y+1) % 1;
+    }
+    const r = q.z*dpr*(k === 'stars' ? .9 : 1.3)*(k === 'bubbles' ? 2.4 : 1)*(1+level*.7);
+    ctx.fillStyle = tint(Math.max(0, a), (q.p*57+t/30) % 360);
+    ctx.beginPath(); ctx.arc(q.x*W, q.y*H, r, 0, 6.283); ctx.fill();
+  }
+}
+// one batched pass of solid rays: cheap, used for the echo layers and the glow
+function rays(R, ang, step, color, w, m){
+  const c = Math.cos(ang), s = Math.sin(ang);
+  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath();
+  for(let i = 0; i < m; i += step){
+    const x = pts[i][0]*c - pts[i][1]*s, y = pts[i][0]*s + pts[i][1]*c;
+    ctx.moveTo(CX+x*R, CY+y*R); ctx.lineTo(CX+x*R*S.inner, CY+y*R*S.inner);
+  }
+  ctx.stroke();
+}
+
+function loop(t){
+  const dt = Math.min(.05, (t-last)/1000 || 0); last = t;
+  const playing = audio && !audio.paused && !audio.ended;
+  let target;
+  if(playing && analysable){
+    analyser.getByteFrequencyData(bins);
+    let s = 0; for(let i=0;i<10;i++) s += bins[i];
+    target = Math.min(1, (s/10/255)**1.6 * 1.7);
+  } else if(playing){
+    target = (.5+.5*Math.sin(t/1000*Math.PI*2*1.7))**4;   // steady ~100 beats per minute
+  } else target = reduced ? .3 : .35+.3*Math.sin(t/1000*1.6);
+  const jump = target-level;
+  level += jump * Math.min(1, dt*14);
+  if(playing && jump > .2 && target > .5 && t-lastRip > 240 && ripples.length < 5){ ripples.push({r:0, a:.55}); lastRip = t; }
+  reveal = Math.min(1, reveal + dt/3.5);
+  if(!reduced) rot += S.spin*dt;
+
+  CX = (W-offX)/2; CY = H/2;
+  const base = Math.min(W-offX, H), [r0, g0, b0] = hexRgb(S.outer), hue = (t/40) % 360;
+  const tint = (a, h = hue) => S.rainbow ? `hsla(${h},90%,70%,${a})` : `rgba(${r0},${g0},${b0},${a})`;
+
+  // backdrop: a soft glow in the look's colour; the low alpha leaves light trails behind moving rays
+  ctx.globalCompositeOperation = 'source-over';
+  const bg = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H)*.7);
+  bg.addColorStop(0, S.rainbow ? `hsl(${hue},45%,9%)` : `rgb(${r0*.1|0},${g0*.1|0},${b0*.1|0})`);
+  bg.addColorStop(1, '#07050c');
+  ctx.globalAlpha = reduced ? 1 : .36; ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'lighter';
+
+  drawParts(t, dt, tint);
+
+  const R = base*.37*(1+S.pulse*level*.2), lw = 1.2*dpr*(1+level*.6), m = Math.ceil(pts.length*reveal);
+  if(S.layers >= 3) rays(R*1.17, rot*.4, 2, tint(.2+.15*level), lw*.8, m);             // wide, faint echo
+  if(S.layers >= 2) rays(R*.6, -rot*1.5+.6, 1, tint(.45), lw, m);                      // small counter-spinning ring
+  if(S.glow > 0) rays(R, rot, 1, tint(Math.min(.22, .04+.09*S.glow*(1+level))), lw*5, m);
+
+  const c = Math.cos(rot), s = Math.sin(rot);
+  ctx.lineWidth = lw;
+  for(let i = 0; i < m; i++){                                                            // main gradient rays
+    const rx = pts[i][0]*c - pts[i][1]*s, ry = pts[i][0]*s + pts[i][1]*c;
+    const x1 = CX+rx*R, y1 = CY+ry*R, x2 = CX+rx*R*S.inner, y2 = CY+ry*R*S.inner;
+    let oc = S.outer, ic = S.innerC;
+    if(S.rainbow){ const h = (i/pts.length*360 + t/25) % 360; oc = `hsl(${h},90%,65%)`; ic = `hsl(${h},90%,12%)`; }
+    const g = ctx.createLinearGradient(x1, y1, x2, y2);
+    g.addColorStop(0, oc); g.addColorStop(1, ic);
+    ctx.strokeStyle = g; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  }
+
+  const cr = R*(.28+.35*level), cg = ctx.createRadialGradient(CX, CY, 0, CX, CY, cr);   // glowing core
+  cg.addColorStop(0, `rgba(255,255,255,${.3+.4*level})`); cg.addColorStop(.35, tint(.25+.25*level)); cg.addColorStop(1, tint(0));
+  ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(CX, CY, cr, 0, 6.283); ctx.fill();
+
+  ctx.lineWidth = 1.5*dpr;                                                              // ripples on each beat
+  for(let i = ripples.length-1; i >= 0; i--){
+    const q = ripples[i]; q.r += dt*R*1.1; q.a -= dt*.55;
+    if(q.a <= 0){ ripples.splice(i, 1); continue; }
+    ctx.strokeStyle = tint(q.a*.6); ctx.beginPath(); ctx.arc(CX, CY, R*.5+q.r, 0, 6.283); ctx.stroke();
+  }
+  requestAnimationFrame(loop);
+}
+sync(); fit(); seedParts(); requestAnimationFrame(loop);
+recommend('', 'Popular this week');
+</script>
+</body>
+</html>
